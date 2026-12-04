@@ -57,12 +57,15 @@
 
   U.isShortNumericField = (value) => /^\d{1,5}$/.test(String(value || "").trim());
 
-  // Field 2 is a password unless it is a short numeric data value. In that
-  // case it returns to the recognizer pool as Counts or Year.
-  U.credentialParts = (parts) => {
+  // Field 2 is the password. With { forcePassword: true } it is ALWAYS the
+  // password, even an all-digit value (Standard / Reorder output). Without it,
+  // a short numeric field 2 instead returns to the recognizer pool as Counts or
+  // Year — needed by Plinks, where `user:1533` means a follower count.
+  U.credentialParts = (parts, opts) => {
     const list = Array.isArray(parts) ? parts : [];
     const second = list[1] || "";
-    const secondIsShortNumeric = U.isShortNumericField(second);
+    const forcePassword = !!(opts && opts.forcePassword);
+    const secondIsShortNumeric = !forcePassword && U.isShortNumericField(second);
     return {
       username: list[0] || "",
       password: secondIsShortNumeric ? "" : second,

@@ -212,8 +212,11 @@
 
     var tagged = parts.map(function (raw, i) {
       var p = (raw || '').trim();
+      // The first two columns are ALWAYS username:password, positionally — even
+      // when the password is all digits (which content detection would otherwise
+      // mistake for a followers count / year).
       if (i === 0) return { value: p, type: 'user', idx: i };
-      if (i === 1 && !U.isShortNumericField(p)) return { value: p, type: 'pass', idx: i };
+      if (i === 1) return { value: p, type: 'pass', idx: i };
       if (i === bundleIdx) return { value: '', type: null, idx: i }; // consumed by bundle
       if (!p) return { value: p, type: null, idx: i };
       if (U.isCt0(p))   return { value: p, type: 'ct0',    idx: i };

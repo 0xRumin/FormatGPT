@@ -38,7 +38,8 @@
   }
 
   function renderStandardBlock(parts, forceBlue) {
-    const credentials = U.credentialParts(parts);
+    // Second field is always the password here, even if it's all digits.
+    const credentials = U.credentialParts(parts, { forcePassword: true });
     let user = credentials.username;
     let pass = credentials.password;
     const rest = credentials.rest;
