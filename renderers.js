@@ -38,8 +38,9 @@
   }
 
   function renderStandardBlock(parts, forceBlue) {
-    // Second field is always the password here, even if it's all digits.
-    const credentials = U.credentialParts(parts, { forcePassword: true });
+    // Field 2 is the password when it's at least 6 chars (all-digits allowed);
+    // a shorter value (e.g. 1533) falls back to a count.
+    const credentials = U.credentialParts(parts);
     let user = credentials.username;
     let pass = credentials.password;
     const rest = credentials.rest;

@@ -57,19 +57,26 @@
 
   U.isShortNumericField = (value) => /^\d{1,5}$/.test(String(value || "").trim());
 
-  // Field 2 is the password. With { forcePassword: true } it is ALWAYS the
-  // password, even an all-digit value (Standard / Reorder output). Without it,
-  // a short numeric field 2 instead returns to the recognizer pool as Counts or
-  // Year — needed by Plinks, where `user:1533` means a follower count.
-  U.credentialParts = (parts, opts) => {
+  // A password is at least 6 characters (digits are fine).
+  U.PASSWORD_MIN_LEN = 6;
+  U.looksLikePassword = (value) => String(value || "").trim().length >= U.PASSWORD_MIN_LEN;
+
+  // Field 2 is the password only when it is at least 6 characters — an all-digit
+  // value like 12345678 still counts. A shorter value (e.g. the 4-digit follower
+  // count 1533) is NOT a password and returns to the recognizer pool as
+  // Counts/Year — which is also what Plinks relies on (`user:1533` → count).
+  U.credentialParts = (parts) => {
     const list = Array.isArray(parts) ? parts : [];
     const second = list[1] || "";
-    const forcePassword = !!(opts && opts.forcePassword);
-    const secondIsShortNumeric = !forcePassword && U.isShortNumericField(second);
+    const secondIsPassword = U.looksLikePassword(second);
+    // Kept for consumers that treat a short numeric field 2 as a positional
+    // follower count: true only when field 2 is too short to be a password AND
+    // purely numeric.
+    const secondIsShortNumeric = !secondIsPassword && /^\d+$/.test(String(second).trim());
     return {
       username: list[0] || "",
-      password: secondIsShortNumeric ? "" : second,
-      rest: secondIsShortNumeric ? list.slice(1) : list.slice(2),
+      password: secondIsPassword ? second : "",
+      rest: secondIsPassword ? list.slice(2) : list.slice(1),
       secondIsShortNumeric
     };
   };

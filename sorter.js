@@ -1233,11 +1233,11 @@
 
   /* ======== Sort logic ======== */
 
-  // Username is positional. Field 2 is Password except for short numeric data,
-  // which remains eligible for Counts or Year matching.
+  // Username is positional. Field 2 is Password only when it's at least 6 chars;
+  // a shorter value stays eligible for Counts or Year matching.
   function fieldMatchesType(field, type, pos) {
     if (type === 'username') return pos === 0;
-    if (type === 'password') return pos === 1 && String(field || '').trim() !== '' && !U.isShortNumericField(field);
+    if (type === 'password') return pos === 1 && U.looksLikePassword(field);
     if (!type) return false;
     var c = classifyCol(field);
     if (c === type) return true;
