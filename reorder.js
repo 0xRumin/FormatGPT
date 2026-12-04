@@ -212,11 +212,11 @@
 
     var tagged = parts.map(function (raw, i) {
       var p = (raw || '').trim();
-      // The first two columns are ALWAYS username:password, positionally — even
-      // when the password is all digits (which content detection would otherwise
-      // mistake for a followers count / year).
+      // Column 1 is always the username, positionally. Column 2 is the password
+      // only when it's at least 6 chars (all-digits allowed, e.g. 12345678); a
+      // shorter value falls through to content detection (Counts / Year).
       if (i === 0) return { value: p, type: 'user', idx: i };
-      if (i === 1) return { value: p, type: 'pass', idx: i };
+      if (i === 1 && U.looksLikePassword(p)) return { value: p, type: 'pass', idx: i };
       if (i === bundleIdx) return { value: '', type: null, idx: i }; // consumed by bundle
       if (!p) return { value: p, type: null, idx: i };
       if (U.isCt0(p))   return { value: p, type: 'ct0',    idx: i };
