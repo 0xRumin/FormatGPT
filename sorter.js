@@ -434,6 +434,15 @@
         updateRangeSelection(t);
       });
 
+      // Commit a typed number only once the field is left (blur) or Enter is
+      // pressed. The live `input` handler above keeps each bound independent
+      // while typing; this is where the final clamp + lo/hi reconciliation run.
+      rangePanel.addEventListener('change', function (e) {
+        var t = e.target;
+        if (!t || !t.matches('.sp-range-num')) return;
+        updateRangeSelection(t, true);
+      });
+
       rangePanel.addEventListener('pointerdown', function (e) {
         var rail = e.target.closest('#spRangeRail');
         if (!rail || rail.classList.contains('sp-range-disabled')) return;
@@ -776,7 +785,7 @@
     return out;
   }
 
-  function updateRangeSelection(source) {
+  function updateRangeSelection(source, commit) {
     var panel = $('#spRangePanel');
     if (!panel) return;
     var min = parseInt(panel.dataset.min, 10);
@@ -787,6 +796,23 @@
     var hiEl = $('#spRangeHi');
     var loNum = $('#spRangeLoNum');
     var hiNum = $('#spRangeHiNum');
+
+    // Live typing in a number box: move ONLY the bound being edited and leave
+    // the other one exactly where the user put it. A half-typed value (e.g. "4"
+    // on the way to "400") must not clamp up to the minimum and then drag the
+    // opposite handle down with it — that was the "lower range jumps to 100"
+    // bug. Blank/partial text is ignored until there is a whole number to apply.
+    // The real clamp + lo/hi reconciliation happen on commit (change/blur).
+    if (!commit && source && (source.id === 'spRangeLoNum' || source.id === 'spRangeHiNum')) {
+      var raw = (source.value == null ? '' : String(source.value)).trim();
+      if (!/^-?\d+$/.test(raw)) return;
+      var typed = clamp(raw, min, max);
+      if (source.id === 'spRangeLoNum') rangeSelection.lo = typed;
+      else rangeSelection.hi = typed;
+      syncRangeDownload(false, source);
+      return;
+    }
+
     var lo = loEl ? loEl.value : min;
     var hi = hiEl ? hiEl.value : max;
     if (source && (source.id === 'spRangeLoNum' || source.id === 'spRangeLo')) lo = source.value;
@@ -847,7 +873,7 @@
     }, 45);
   }
 
-  function syncRangeDownload(skipTabsRender) {
+  function syncRangeDownload(skipTabsRender, liveSource) {
     var panel = $('#spRangePanel');
     if (!panel || !lastFormat) return;
     var min = parseInt(panel.dataset.min, 10);
@@ -856,15 +882,22 @@
 
     var lo = clamp(rangeSelection.lo, min, max);
     var hi = clamp(rangeSelection.hi, min, max);
-    if (lo > hi) { var tmp = lo; lo = hi; hi = tmp; }
+    // While a number box is being typed into, keep the two bounds independent:
+    // do not swap them. Swapping is what used to rewrite the untouched field
+    // back to the minimum mid-typing. Fill, preview and dataset use the sorted
+    // pair for display only; the stored bounds stay exactly as typed.
+    if (!liveSource && lo > hi) { var tmp = lo; lo = hi; hi = tmp; }
     rangeSelection.lo = lo;
     rangeSelection.hi = hi;
-    panel.dataset.lo = String(lo);
-    panel.dataset.hi = String(hi);
+
+    var dlo = Math.min(lo, hi);
+    var dhi = Math.max(lo, hi);
+    panel.dataset.lo = String(dlo);
+    panel.dataset.hi = String(dhi);
 
     var span = Math.max(1, max - min);
-    var loPct = Math.max(0, Math.min(100, ((lo - min) / span) * 100));
-    var hiPct = Math.max(0, Math.min(100, ((hi - min) / span) * 100));
+    var loPct = Math.max(0, Math.min(100, ((dlo - min) / span) * 100));
+    var hiPct = Math.max(0, Math.min(100, ((dhi - min) / span) * 100));
     var rail = $('#spRangeRail');
     if (rail) {
       rail.style.setProperty('--lo-pct', loPct + '%');
@@ -877,16 +910,18 @@
     var hiNum = $('#spRangeHiNum');
     if (loEl) loEl.value = String(lo);
     if (hiEl) hiEl.value = String(hi);
+    // Never overwrite the field the user is actively typing in. In live mode the
+    // other bound is unchanged, so this just re-writes its own value (no jump).
     if (loNum && document.activeElement !== loNum) loNum.value = String(lo);
     if (hiNum && document.activeElement !== hiNum) hiNum.value = String(hi);
 
-    var lines = collectRangeLines(lastRows, lastFormat, lo, hi);
+    var lines = collectRangeLines(lastRows, lastFormat, dlo, dhi);
     var colKind = lastFormat.columnTypes[state.sorterColumn] === 'year' ? 'year' : 'counts';
     var selected = $('#spRangeSelected');
     var count = $('#spRangeCount');
-    if (selected) selected.textContent = fmtRangeValue(lo, colKind) + ' -> ' + fmtRangeValue(hi, colKind);
+    if (selected) selected.textContent = fmtRangeValue(dlo, colKind) + ' -> ' + fmtRangeValue(dhi, colKind);
     if (count) {
-      var rangeLabel = fmtRangeValue(lo, colKind) + '-' + fmtRangeValue(hi, colKind);
+      var rangeLabel = fmtRangeValue(dlo, colKind) + '-' + fmtRangeValue(dhi, colKind);
       var unit = colKind === 'year' ? '' : ' followers';
       count.textContent = rangeLabel + unit + ' = ';
       var result = document.createElement('strong');
@@ -900,8 +935,10 @@
     var reset = $('#spRangeReset');
     if (copy) copy.disabled = !lines.length;
     if (dl) dl.disabled = !lines.length;
-    if (reset) reset.disabled = lo === min && hi === max;
-    if (!skipTabsRender) queueRangeTabsRender(colKind);
+    if (reset) reset.disabled = dlo === min && dhi === max;
+    // Don't thrash the grouped tabs on every keystroke; the commit (change
+    // event) refreshes them once the user settles on a value.
+    if (!skipTabsRender && !liveSource) queueRangeTabsRender(colKind);
   }
 
   function renderRangeDownload(rows, format, colType) {
