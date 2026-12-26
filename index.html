@@ -526,7 +526,18 @@
         // Sorter dropping mismatched rows or Filter narrowing the set; hidden via
         // :empty otherwise (Standard etc. expand each line, so output > input).
         if (outMissingEl){
-          const miss = (lastIn >= 0 && lastOut >= 0) ? (lastIn - lastOut) : 0;
+          const st = window.App && window.App.State && window.App.State.state;
+          let miss;
+          if (st && st.mode === 'deliver') {
+            // Deliver MOVES the extracted lines out of the input and into the
+            // output, so the two panes are disjoint — subtracting output from
+            // input double-counts. "Missing" here means accounts left
+            // undelivered, which is simply everything still in the input
+            // (i.e. total − extracted).
+            miss = Math.max(0, lastIn);
+          } else {
+            miss = (lastIn >= 0 && lastOut >= 0) ? (lastIn - lastOut) : 0;
+          }
           outMissingEl.textContent = miss > 0 ? (miss.toLocaleString() + ' missing') : '';
         }
       }
