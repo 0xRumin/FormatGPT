@@ -616,16 +616,19 @@
         S.deliverExtract   = '';
         S.deliverExtractDone = false;
         S.deliverFilename  = '';
+        S.deliverInputFilename = '';
         S.deliverCount     = 0;
         S.deliverDirection = 'bottom'; // back to default
       }
       const dpCount = document.getElementById('dpCount');
       const dpName  = document.getElementById('dpName');
+      const dpInputName = document.getElementById('dpInputName');
       const dpHint  = document.getElementById('dpHint');
       const dpTotal = document.getElementById('dpTotalCount');
       const dpExtract = document.getElementById('dpExtract');
       if (dpCount) dpCount.value = '';
       if (dpName)  dpName.value  = '';
+      if (dpInputName) dpInputName.value = '';
       if (dpHint)  { dpHint.textContent = ''; dpHint.classList.remove('dp-hint--err'); }
       if (dpTotal) dpTotal.textContent = '0';
       if (dpExtract) {

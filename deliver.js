@@ -5,8 +5,11 @@
 // and removes them from the input — the rest stays in input.
 // Direction matters because auto-orders consume from the top of the file:
 // extracting from the bottom keeps the in-flight queue untouched.
-// "Download" saves the current extracted output as a .txt (custom filename
-// when set, otherwise a unique 6-char random name).
+// "Download output" saves the extracted output as a .txt (custom name from the
+// Output filename box, otherwise a unique 6-char random name). "Download input"
+// saves whatever remains in the input (the accounts left behind) as a .txt,
+// using the Input filename box when set so leftovers can carry a memorable name
+// like 400x.txt; blank falls back to "<output>_input.txt" or a random name.
 (function () {
   if (!window.App || !App.App || typeof App.App.registerMode !== 'function') return;
 
@@ -14,10 +17,11 @@
   var U     = App.Utils;
   var $     = function (sel, root) { return (root || document).querySelector(sel); };
 
-  state.deliverExtract   = state.deliverExtract   || '';
-  state.deliverFilename  = state.deliverFilename  || '';
-  state.deliverCount     = state.deliverCount     || 0;
-  state.deliverDirection = state.deliverDirection || 'bottom'; // 'bottom' | 'top'
+  state.deliverExtract       = state.deliverExtract       || '';
+  state.deliverFilename      = state.deliverFilename      || '';
+  state.deliverInputFilename = state.deliverInputFilename || '';
+  state.deliverCount         = state.deliverCount         || 0;
+  state.deliverDirection     = state.deliverDirection     || 'bottom'; // 'bottom' | 'top'
 
   var panelBuilt = false;
 
@@ -47,11 +51,16 @@
         '</label>',
         '<label class="dp-field">',
           '<span class="dp-label">Output filename <span class="dp-optional">(optional)</span></span>',
-          '<input type="text" id="dpName" spellcheck="false" placeholder="GavinDe  \u2192  GavinDe.txt" />',
+          '<input type="text" id="dpName" spellcheck="false" placeholder="100x  \u2192  100x.txt" />',
+        '</label>',
+        '<label class="dp-field">',
+          '<span class="dp-label">Input filename <span class="dp-optional">(optional)</span></span>',
+          '<input type="text" id="dpInputName" spellcheck="false" placeholder="400x  \u2192  400x.txt" />',
         '</label>',
         '<div class="dp-actions">',
-          '<button type="button" id="dpExtract"  class="dp-btn">Extract \u2192</button>',
-          '<button type="button" id="dpDownload" class="dp-btn dp-btn--alt">\u2193 Download</button>',
+          '<button type="button" id="dpExtract"       class="dp-btn">Extract \u2192</button>',
+          '<button type="button" id="dpDownload"      class="dp-btn dp-btn--alt">\u2193 Download output</button>',
+          '<button type="button" id="dpDownloadInput" class="dp-btn dp-btn--alt">\u2193 Download input</button>',
         '</div>',
       '</div>',
       '<div class="dp-stats">',
@@ -60,8 +69,9 @@
       '</div>'
     ].join('');
 
-    if (state.deliverCount)    $('#dpCount').value = state.deliverCount;
-    if (state.deliverFilename) $('#dpName').value  = state.deliverFilename;
+    if (state.deliverCount)         $('#dpCount').value     = state.deliverCount;
+    if (state.deliverFilename)      $('#dpName').value      = state.deliverFilename;
+    if (state.deliverInputFilename) $('#dpInputName').value = state.deliverInputFilename;
 
     // Input typing should refresh the stat totals live (not only on Extract).
     var _inpEl = $('#inp');
@@ -75,6 +85,9 @@
     });
     $('#dpName').addEventListener('input', function () {
       state.deliverFilename = this.value;
+    });
+    $('#dpInputName').addEventListener('input', function () {
+      state.deliverInputFilename = this.value;
     });
 
     // Direction toggle
@@ -147,6 +160,8 @@
                remaining.length.toLocaleString() + ' remain in input. Clear to extract again.');
     });
 
+    // Download the extracted OUTPUT. Custom name from the Output filename box,
+    // else a unique random name.
     $('#dpDownload').addEventListener('click', function () {
       var text = state.deliverExtract || '';
       if (!text) {
@@ -154,22 +169,55 @@
         return;
       }
       var custom = (state.deliverFilename || '').trim();
-      var name;
-      if (custom) {
-        var clean = custom.replace(/\.txt$/i, '')
-                          .replace(/[^A-Za-z0-9_\-. ]/g, '')
-                          .replace(/\s+/g, '_');
-        name = (clean || 'deliver') + '.txt';
-      } else {
-        name = (U && U.randFileName) ? U.randFileName('txt') : ('deliver_' + Date.now() + '.txt');
-      }
-      var blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
-      var url  = URL.createObjectURL(blob);
-      var a    = document.createElement('a');
-      a.href = url; a.download = name; document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 0);
-      showHint('Downloaded ' + name + '.');
+      var name = custom ? (cleanBase(custom, 'deliver') + '.txt') : randomName();
+      saveText(text, name);
+      showHint('Downloaded output as ' + name + '.');
     });
+
+    // Download whatever remains in the INPUT (the accounts left behind after an
+    // extract). Its own filename box wins so the leftovers can carry a memorable
+    // name like 400x.txt; if left blank it falls back to "<output>_input.txt"
+    // when an output name is set, otherwise a unique random "*_input.txt".
+    $('#dpDownloadInput').addEventListener('click', function () {
+      var inp = $('#inp');
+      var text = inp ? (inp.value || '') : '';
+      if (!text.trim()) {
+        showHint('Input is empty \u2014 nothing to download.', true);
+        return;
+      }
+      var customIn = (state.deliverInputFilename || '').trim();
+      var name;
+      if (customIn) {
+        name = cleanBase(customIn, 'deliver_input') + '.txt';
+      } else {
+        var out = (state.deliverFilename || '').trim();
+        name = out ? (cleanBase(out, 'deliver') + '_input.txt')
+                   : randomName().replace(/\.txt$/i, '') + '_input.txt';
+      }
+      saveText(text, name);
+      showHint('Downloaded input as ' + name + '.');
+    });
+  }
+
+  // Strip a trailing .txt, drop unsafe characters, collapse whitespace to "_".
+  function cleanBase(s, fallback) {
+    var clean = String(s || '')
+      .replace(/\.txt$/i, '')
+      .replace(/[^A-Za-z0-9_\-. ]/g, '')
+      .replace(/\s+/g, '_');
+    return clean || fallback;
+  }
+
+  function randomName() {
+    return (U && U.randFileName) ? U.randFileName('txt') : ('deliver_' + Date.now() + '.txt');
+  }
+
+  function saveText(text, name) {
+    var blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
+    var url  = URL.createObjectURL(blob);
+    var a    = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 0);
   }
 
   function showHint(msg, isError) {
