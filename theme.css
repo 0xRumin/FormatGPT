@@ -2137,6 +2137,40 @@ body[data-mode="crosscheck"] .pane--out #ccPasteSplit{ display: inline-flex; }
   filter:none;
 }
 
+/* Tier 1 — direction + count + Extract on one baseline. Count grows so Extract
+   settles at the right edge, next to the controls that feed it. */
+.deliver-panel .dp-row--primary{ align-items:flex-end; }
+.deliver-panel .dp-field--count{ flex:1 1 220px; }
+.deliver-panel .dp-btn--extract{ flex:0 0 auto; align-self:flex-end; }
+
+/* Tier 2 — two equal download groups. Each filename sits inline with the button
+   that uses it, so the output/input pairing is unmistakable. */
+.deliver-panel .dp-io-grid{
+  display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;
+}
+.deliver-panel .dp-io{
+  flex:1 1 320px; display:flex; flex-direction:column; gap:6px;
+}
+.deliver-panel .dp-io-controls{
+  display:flex; gap:8px; align-items:stretch;
+}
+.deliver-panel .dp-io-controls input{ flex:1 1 auto; min-width:0; }
+.deliver-panel .dp-btn--dl{
+  flex:0 0 auto; min-width:0; white-space:nowrap; padding:11px 18px;
+}
+.deliver-panel .dp-io-tag{
+  display:inline-block; margin-left:2px; padding:1px 7px;
+  border-radius:999px; font-size:9px; letter-spacing:0.1em; font-weight:700;
+  border:1px solid rgba(var(--accent-rgb),0.4);
+  color:rgba(var(--accent2-rgb),0.92);
+  background:rgba(var(--accent-rgb),0.08);
+  vertical-align:middle;
+}
+.deliver-panel .dp-io--in .dp-io-tag{
+  border-color:rgba(255,255,255,0.18); color:rgba(255,255,255,0.55);
+  background:rgba(255,255,255,0.04);
+}
+
 /* Direction toggle — segmented control */
 .deliver-panel .dp-field--dir{ flex:0 0 auto; }
 .deliver-panel .dp-dir{
@@ -2194,6 +2228,14 @@ body[data-mode="crosscheck"] .pane--out #ccPasteSplit{ display: inline-flex; }
 @media (max-width: 760px){
   .deliver-panel{ padding:16px 18px; }
   .deliver-panel .dp-row{ gap:10px; }
+  .deliver-panel .dp-row--primary{ flex-direction:column; align-items:stretch; }
+  /* flex-basis maps to the main axis — in this column it would become a height,
+     so reset it or the count field inflates to 220px tall. */
+  .deliver-panel .dp-field--dir,
+  .deliver-panel .dp-field--count{ width:100%; flex:0 0 auto; }
+  .deliver-panel .dp-btn--extract{ width:100%; align-self:stretch; min-width:0; }
+  .deliver-panel .dp-io{ flex:1 1 100%; }
+  .deliver-panel .dp-io-controls .dp-btn--dl{ min-width:132px; }
   .deliver-panel .dp-actions{ width:100%; align-self:stretch; flex-direction:row; }
   .deliver-panel .dp-btn{ flex:1; width:auto; min-width:0; }
   .deliver-panel .dp-dir{ width:100%; }
